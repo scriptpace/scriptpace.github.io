@@ -13,6 +13,13 @@ SITE_ORIGIN = "https://scriptpace.github.io"
 ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ("zh-hans", "en")
 PAGES = ("index.html", "features.html", "support.html", "privacy.html", "terms.html")
+GUIDE_PAGES = (
+    "guide/index.html",
+    "guide/mac-voice-follow-teleprompter.html",
+    "guide/connect-iphone-watch-to-mac-remote.html",
+    "guide/control-mac-teleprompter-iphone-watch.html",
+    "guide/record-screen-camera-teleprompter-mac.html",
+)
 MARKETING_PAGES = {"index.html", "features.html"}
 FORBIDDEN_MARKETING_PATTERNS = (
     "自动改稿",
@@ -242,6 +249,15 @@ def validate_crawl_files(errors: list[str]) -> None:
             locs = [el.text.strip() for el in tree.getroot().iter() if el.tag.endswith("loc") and el.text]
             if len(locs) < 11:
                 errors.append(f"sitemap.xml: expected at least 11 URLs, got {len(locs)}")
+            required_guides = {
+                f"{SITE_ORIGIN}/{locale}/{page.removesuffix('index.html')}"
+                if page == "guide/index.html"
+                else f"{SITE_ORIGIN}/{locale}/{page}"
+                for locale in LOCALES
+                for page in GUIDE_PAGES
+            }
+            for url in sorted(required_guides - set(locs)):
+                errors.append(f"sitemap.xml: missing guide URL {url}")
         except ET.ParseError as exc:
             errors.append(f"sitemap.xml: XML parse error: {exc}")
 
@@ -268,6 +284,12 @@ def main() -> int:
                         errors.append(
                             f"{path.relative_to(ROOT)}: draft or preview release text remains: {forbidden}"
                         )
+        for page in GUIDE_PAGES:
+            path = ROOT / locale / page
+            if not path.is_file():
+                errors.append(f"missing guide page: {path.relative_to(ROOT)}")
+                continue
+            validate_page(path, errors, localized=False)
     validate_crawl_files(errors)
     config = ROOT / "site-config.js"
     if not config.is_file():
