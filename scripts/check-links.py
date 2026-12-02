@@ -48,6 +48,26 @@ def resolve(source: Path, value: str) -> Path | None:
     return (source.parent / clean).resolve()
 
 
+def exists_with_exact_case(path: Path) -> bool:
+    """Check each path component exactly, even on case-insensitive filesystems."""
+    try:
+        parts = path.relative_to(ROOT).parts
+    except ValueError:
+        return False
+    current = ROOT
+    for part in parts:
+        if not current.is_dir():
+            return False
+        try:
+            names = {entry.name for entry in current.iterdir()}
+        except OSError:
+            return False
+        if part not in names:
+            return False
+        current = current / part
+    return current.exists()
+
+
 def main() -> int:
     errors: list[str] = []
     for source in sorted(ROOT.rglob("*.html")):
@@ -62,9 +82,12 @@ def main() -> int:
             except ValueError:
                 errors.append(f"{source.relative_to(ROOT)}: {kind} escapes site root: {value}")
                 continue
+            if not exists_with_exact_case(target):
+                errors.append(f"{source.relative_to(ROOT)}: missing {kind} target: {value}")
+                continue
             if target.is_dir():
                 target = target / "index.html"
-            if not target.is_file():
+            if not exists_with_exact_case(target) or not target.is_file():
                 errors.append(f"{source.relative_to(ROOT)}: missing {kind} target: {value}")
     if errors:
         for error in errors:
