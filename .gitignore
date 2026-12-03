@@ -6,3 +6,5 @@
 __pycache__/
 .pytest_cache/
 site-preview/
+# Private, local-only SEO workbench; never include it in the Pages source.
+tools/seo-workbench/
