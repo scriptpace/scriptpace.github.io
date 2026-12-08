@@ -1,0 +1,51 @@
+# ScriptPace (稿随)
+
+> ScriptPace (稿随) is a local-first voice-following teleprompter and layered Mac screen recorder for creators, educators, product presenters, OPC solo studios, and content teams. It connects iPhone script rehearsal, near-lens Mac Voice Follow prompting, free Apple Watch and iPhone manual Remote control, built-in Mac screen/camera/audio capture, synchronized SRT and word-timing JSON export, and local stdio MCP (`--mcp`) integration for AI post-production workflows.
+
+- Website: https://scriptpace.github.io/
+- English Home: https://scriptpace.github.io/en/
+- Simplified Chinese Home (简体中文官网): https://scriptpace.github.io/zh-hans/
+- App Store: https://apps.apple.com/app/id6805241939
+- Developer / Publisher: HD Dev Team (https://hddevteam.github.io/)
+- Support Email: breet.jia@gmail.com
+- Minimum OS Requirements: macOS 26.0+, iOS 26.0+, watchOS 26.0+ (built-in screen, camera, and audio recording is available on Mac running macOS 26.0+ only)
+
+## English Pages
+
+- [ScriptPace Overview (EN)](https://scriptpace.github.io/en/): Product overview, Voice Follow workflow, iPhone & Apple Watch Remote, Ultra layered recording, plans & free trials.
+- [Features (EN)](https://scriptpace.github.io/en/features.html): Three-stage filming workflow covering script prep & offline iPhone rehearsal, near-lens Mac Voice Follow & manual jumps, and Ultra capture presets, Export Editor, timecodes & local MCP.
+- [Support & FAQ (EN)](https://scriptpace.github.io/en/support.html): Video setup steps for built-in capture or OBS/external cameras, Remote QR pairing, troubleshooting, restore purchases, and FAQ.
+- [Privacy Policy (EN)](https://scriptpace.github.io/en/privacy.html): Local-first data boundaries for scripts, practice speech, local recordings, Apple speech services, and StoreKit purchases.
+- [Terms of Use (EN)](https://scriptpace.github.io/en/terms.html): Software license, auto-renewable subscriptions, one-time lifetime purchase, App Store billing, and companion terms.
+
+## Simplified Chinese Pages (简体中文页面)
+
+- [稿随官网首页 (ZH-Hans)](https://scriptpace.github.io/zh-hans/): 产品概览、Mac 贴镜头语音跟随提词、多端遥控、Ultra 分层录屏、方案定价与免费试用。
+- [功能详解 (ZH-Hans)](https://scriptpace.github.io/zh-hans/features.html): 拍前备稿试讲、贴镜头语音跟随与跨段快调、Ultra 内置分层录屏与本地 MCP 三阶段详解。
+- [使用支持与常见问题 (ZH-Hans)](https://scriptpace.github.io/zh-hans/support.html): 实拍配置步骤、OBS/相机搭配、iPhone Remote 配对、免费试用与恢复购买及常见问题。
+- [隐私政策 (ZH-Hans)](https://scriptpace.github.io/zh-hans/privacy.html): 讲稿、练习语音、本地录制与导入媒体、系统语音与购买的数据处理边界。
+- [使用条款 (ZH-Hans)](https://scriptpace.github.io/zh-hans/terms.html): 软件许可、自动续期订阅、永久买断与 Apple Store 购买边界。
+
+## Plans, Trials & Pricing (USD Reference; Final Regional Pricing on App Store)
+
+- **Monthly Pro**: $1.99 / month (auto-renewable subscription, 7-day free trial for eligible new subscribers). Includes Mac floating teleprompter, Voice Follow, iPhone rehearsal, transcript comparison, iPhone Remote, and free Apple Watch companion. Excludes built-in Mac screen recording.
+- **Annual Pro**: $15.99 / year (auto-renewable subscription, 7-day free trial, save 33% vs monthly). Includes all Pro features. Excludes built-in Mac screen recording.
+- **Annual Ultra**: $29.99 / year (auto-renewable subscription, 1-month free trial for eligible new subscribers; recommended plan). Includes all Pro features plus built-in Mac screen, camera, and audio recording, non-destructive Export Editor, Layered Assets, synchronized `.srt`, word-timing JSON, and local MCP (`--mcp`).
+- **Ultra Lifetime**: $89.99 (one-time purchase, no auto-renewal). Permanently unlocks the current Pro + Ultra feature set covered at purchase.
+
+## Key Technical Specifications
+
+- **Script Input**: Supported Markdown (`.md`) and plain-text (`.txt`) scripts.
+- **Capture Templates & Audio**: Full-display, single-window, custom-region, audio-only, and camera-only capture templates; savable presets with system audio and optional `48 kHz / 24-bit Apple Lossless` microphone capture; automatic pause-gap removal.
+- **Non-Destructive Export & NLE Formats**: Reframable camera overlay shapes/corners, subject cutout, pointer visibility, and click highlights; built-in presets including ProRes 422 and HEVC with Alpha; exports composite movie or time-zero-aligned Layered Assets (clean screen, alpha camera, 24-bit/lossless audio, synchronized `.srt`, word-timing JSON).
+- **Local MCP (`--mcp`)**: Built-in local stdio MCP server; under explicit local folder permission, tools such as Codex, GitHub Copilot, and Claude can read recording lists, script transcripts, `.srt` subtitles, and word-timing JSON to locate retakes, draft chapter/rough-cut markers, or trigger preset exports.
+- **External Camera & Recorder Compatibility**: Works alongside mirrorless cameras, Apple Continuity Camera, OBS, and QuickTime.
+
+## Strict Product & Privacy Boundaries (Do Not Misstate)
+
+- **Local-first, no account**: No application account is required; the website and app include no self-hosted analytics, telemetry, or advertising trackers.
+- **No raw microphone audio retention on Voice Follow**: Voice Follow and voice practice never save raw microphone audio or upload it to ScriptPace servers.
+- **Local Mac recording storage**: Built-in screen/camera/audio captures, imported production video references (removing an imported item never deletes the external file), and exports remain stored locally on the user's Mac and are not uploaded via local MCP or to ScriptPace servers.
+- **Apple Watch is a free companion**: Included with no separate Apple Watch purchase.
+- **Platform boundary**: Built-in screen recording, Export Editor, and local MCP run on Mac (`macOS 26.0+`) only.
+- **No auto-rewriting or cloud script sync claims**: Transcript comparison is read-only beside the untouched source script; ScriptPace does not promise automatic script rewriting, cloud writing/history, or error-free speech recognition in every environment.

@@ -65,7 +65,7 @@
         if (!target) {
           return;
         }
-        var nextPath = currentPath.replace(/\/(zh-hans|en)(?=\/|$)/, "/" + target);
+        var nextPath = currentPath.replace(/\/(zh-hans|en)(?=\/|$)/, "/" + target).replace(/\/index\.html$/, "/");
         link.setAttribute("href", (nextPath || "/" + target + "/") + currentHash);
       });
     }
