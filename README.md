@@ -11,10 +11,17 @@ Pages. Chinese and English content live under separate route trees:
 ## Local preview
 
 ```bash
-python3 -m http.server 4173
+python3 -m http.server 4173 --bind 127.0.0.1
 ```
 
 Open <http://127.0.0.1:4173/> in a browser.
+
+Local preview and responsive testing must stay on the same machine. Bind preview
+servers only to `127.0.0.1` or `::1`; never bind to all interfaces, a LAN
+address, or expose the port through a tunnel or port forward. Use Playwright
+with `http://127.0.0.1` and browser or simulator viewport emulation for mobile
+checks instead of connecting a phone over Wi-Fi. Stop the local server when
+testing is finished.
 
 ## Validation
 

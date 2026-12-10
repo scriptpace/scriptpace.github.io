@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import html.parser
+import json
 import re
 import sys
+from datetime import date
 from pathlib import Path
 
 
@@ -20,6 +22,88 @@ GUIDE_PAGES = (
     "guide/control-mac-teleprompter-iphone-watch.html",
     "guide/record-screen-camera-teleprompter-mac.html",
 )
+APP_DIRECTORY_PAGES = {
+    "index.html": "en",
+    "en/index.html": "en",
+    "zh-hans/index.html": "zh-hans",
+}
+APP_DIRECTORY_ICONS = {
+    "https://lexisprig-app.github.io/": "lexisprig.png",
+    "https://displayset.github.io/": "displaypreset.png",
+    "https://displayset.github.io/zh-hans.html": "displaypreset.png",
+    "https://displayset.github.io/displaypilot.html": "displaypilot.png",
+    "https://displayset.github.io/zh-hans-displaypilot.html": "displaypilot.png",
+    "https://beiwen-app.github.io/": "beiwen.png",
+    "https://inspiration-draft.github.io/": "inspiration-draft.png",
+    "https://inspiration-draft.github.io/zh-hans/": "inspiration-draft.png",
+    "https://wristmark-app.github.io/": "wristmark.png",
+}
+APP_DIRECTORY_ITEMS = {
+    "en": (
+        (
+            "LexiSprig",
+            "Turn everyday scenes into multilingual word cards, short stories, and example sentences.",
+            "https://lexisprig-app.github.io/",
+        ),
+        (
+            "DisplayPreset",
+            "Save and restore your connected display configuration on macOS, with one click.",
+            "https://displayset.github.io/",
+        ),
+        (
+            "DisplayPilot",
+            "Save and restore window layouts and app workspaces across your Mac displays.",
+            "https://displayset.github.io/displaypilot.html",
+        ),
+        (
+            "Beiwen",
+            "An offline-first emergency AI assistant for on-device questions, translation, and image-based clues.",
+            "https://beiwen-app.github.io/",
+        ),
+        (
+            "InspirationDraft",
+            "Capture ideas as they come, then organize and develop them when you’re ready.",
+            "https://inspiration-draft.github.io/",
+        ),
+        (
+            "WristMark",
+            "A private meeting assistant for iPhone and Apple Watch, with wrist recording, highlight markers, offline transcription, and reminder and calendar drafts.",
+            "https://wristmark-app.github.io/",
+        ),
+    ),
+    "zh-hans": (
+        (
+            "拾词贴",
+            "拍下日常场景，把画面中的事物变成英、日、中文词卡和场景短文，帮你在真实语境中积累表达。",
+            "https://lexisprig-app.github.io/",
+        ),
+        (
+            "DisplayPreset",
+            "在 macOS 本机保存并一键恢复已连接显示器的配置。",
+            "https://displayset.github.io/zh-hans.html",
+        ),
+        (
+            "DisplayPilot",
+            "macOS 窗口布局与应用工作集工具，可保存并恢复多屏窗口环境。",
+            "https://displayset.github.io/zh-hans-displaypilot.html",
+        ),
+        (
+            "备问",
+            "离线优先的应急 AI 助理，可用本地模型进行问答、翻译和图片线索参考。",
+            "https://beiwen-app.github.io/",
+        ),
+        (
+            "灵感树洞",
+            "随手留下灵感，准备好时再整理、继续发展。",
+            "https://inspiration-draft.github.io/zh-hans/",
+        ),
+        (
+            "时扣",
+            "面向 iPhone 与智能手表的私密会议助手，支持抬腕录音、标记重点、本地离线转写，并把纪要整理为提醒与日历草稿。",
+            "https://wristmark-app.github.io/",
+        ),
+    ),
+}
 MARKETING_PAGES = {"index.html", "features.html"}
 FORBIDDEN_MARKETING_PATTERNS = (
     "自动改稿",
@@ -85,16 +169,23 @@ class PageParser(html.parser.HTMLParser):
         self.jsonld_blocks: list[str] = []
         self._in_jsonld = False
         self._jsonld_buf: list[str] = []
+        self.title: list[str] = []
+        self._in_title = False
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attr_map = {key.lower(): value or "" for key, value in attrs}
         self.tags.append(tag)
         self.attributes.setdefault(tag, []).append(attr_map)
+        if tag == "title":
+            self._in_title = True
+            self.title = []
         if tag == "script" and attr_map.get("type", "").lower() == "application/ld+json":
             self._in_jsonld = True
             self._jsonld_buf = []
 
     def handle_endtag(self, tag: str) -> None:
+        if tag == "title" and self._in_title:
+            self._in_title = False
         if tag == "script" and self._in_jsonld:
             self.jsonld_blocks.append("".join(self._jsonld_buf).strip())
             self._in_jsonld = False
@@ -103,11 +194,61 @@ class PageParser(html.parser.HTMLParser):
         if self._in_jsonld:
             self._jsonld_buf.append(data)
         else:
+            if self._in_title:
+                self.title.append(data)
             self.text.append(data)
 
     @property
     def content(self) -> str:
         return " ".join(self.text).lower()
+
+
+class AppDirectoryParser(html.parser.HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.section_count = 0
+        self.in_directory = False
+        self.in_heading = False
+        self.heading: list[str] = []
+        self.section_text: list[str] = []
+        self.images: list[dict[str, str]] = []
+        self.cards: list[dict[str, list[str]]] = []
+        self.current_card: dict[str, list[str]] | None = None
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = {key.lower(): value or "" for key, value in attrs}
+        if tag == "section" and attr_map.get("id") == "more-apps":
+            self.section_count += 1
+            self.in_directory = True
+        if not self.in_directory:
+            return
+        if tag == "h2" and attr_map.get("id") == "more-apps-title":
+            self.in_heading = True
+        if tag == "article" and "app-directory__card" in attr_map.get("class", "").split():
+            self.current_card = {"hrefs": [], "text": [], "images": []}
+        if self.current_card is not None and tag == "a" and attr_map.get("href"):
+            self.current_card["hrefs"].append(attr_map["href"])
+        if self.in_directory and tag == "img":
+            self.images.append(attr_map)
+            if self.current_card is not None and attr_map.get("src"):
+                self.current_card["images"].append(attr_map["src"])
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "h2" and self.in_heading:
+            self.in_heading = False
+        if tag == "article" and self.current_card is not None:
+            self.cards.append(self.current_card)
+            self.current_card = None
+        if tag == "section" and self.in_directory:
+            self.in_directory = False
+
+    def handle_data(self, data: str) -> None:
+        if self.in_directory:
+            self.section_text.append(data)
+        if self.in_heading:
+            self.heading.append(data)
+        if self.current_card is not None:
+            self.current_card["text"].append(data)
 
 
 def fail(message: str) -> None:
@@ -156,6 +297,28 @@ def validate_seo_and_images(path: Path, parser: PageParser, errors: list[str]) -
     if metas.get("og:url") and metas["og:url"] != expected_url:
         errors.append(f"{relative}: og:url {metas['og:url']} does not match canonical {expected_url}")
 
+    if relative.as_posix() == "index.html":
+        title_text = "".join(parser.title).strip()
+        for field_name, value in (
+            ("title", title_text),
+            ("og:title", metas.get("og:title", "")),
+            ("og:site_name", metas.get("og:site_name", "")),
+            ("twitter:title", metas.get("twitter:title", "")),
+        ):
+            if re.search(r"[\u3400-\u9fff]", value) or re.search(r"[()（）]", value):
+                errors.append(f"{relative}: {field_name} must remain pure English without CJK or parentheses: {value}")
+        for raw in parser.jsonld_blocks:
+            try:
+                payload = json.loads(raw)
+            except json.JSONDecodeError as exc:
+                errors.append(f"{relative}: invalid JSON-LD: {exc}")
+                continue
+            for item in payload.get("@graph", []):
+                if isinstance(item, dict) and item.get("@type") == "WebSite":
+                    name = str(item.get("name", ""))
+                    if re.search(r"[\u3400-\u9fff]", name) or re.search(r"[()（）]", name):
+                        errors.append(f"{relative}: WebSite JSON-LD name must remain pure English: {name}")
+
     for img in parser.attributes.get("img", []):
         src = img.get("src", "<unknown>")
         width = img.get("width", "")
@@ -199,11 +362,75 @@ def validate_seo_and_images(path: Path, parser: PageParser, errors: list[str]) -
                 errors.append(f"{relative}: expected FAQPage JSON-LD with at least 5 questions")
 
 
+def validate_app_directory(path: Path, errors: list[str]) -> None:
+    relative = path.relative_to(ROOT).as_posix()
+    locale = APP_DIRECTORY_PAGES.get(relative)
+    if locale is None:
+        return
+
+    directory = AppDirectoryParser()
+    directory.feed(path.read_text(encoding="utf-8"))
+    expected_heading = "更多应用" if locale == "zh-hans" else "Explore our other apps"
+    if directory.section_count != 1:
+        errors.append(f"{relative}: expected exactly one static app directory section")
+    if expected_heading.lower() not in "".join(directory.heading).lower():
+        errors.append(f"{relative}: missing app directory heading for {locale}")
+    section_text = "".join(directory.section_text)
+    if locale == "en" and re.search(r"[\u3400-\u9fff]", section_text):
+        errors.append(f"{relative}: English app directory contains Chinese text")
+    if re.search(r"[()（）]", section_text):
+        errors.append(f"{relative}: app directory copy must not use parenthetical translations")
+
+    expected_items = APP_DIRECTORY_ITEMS[locale]
+    if len(directory.cards) != len(expected_items):
+        errors.append(
+            f"{relative}: expected {len(expected_items)} app directory cards, got {len(directory.cards)}"
+        )
+
+    actual_urls = [href for card in directory.cards for href in card["hrefs"]]
+    expected_urls = [url for _, _, url in expected_items]
+    if actual_urls != expected_urls:
+        errors.append(f"{relative}: app directory URLs do not match the {locale} product catalog")
+
+    icon_prefix = "assets/apps/" if relative == "index.html" else "../assets/apps/"
+    expected_icons = [f"{icon_prefix}{APP_DIRECTORY_ICONS[url]}" for url in expected_urls]
+    actual_icons = [image.get("src", "") for image in directory.images]
+    if actual_icons != expected_icons:
+        errors.append(f"{relative}: app directory icons do not match the official product assets")
+    for url in expected_urls:
+        icon_path = ROOT / "assets/apps" / APP_DIRECTORY_ICONS[url]
+        if not icon_path.is_file() or icon_path.stat().st_size == 0:
+            errors.append(f"{relative}: missing or empty app icon {icon_path.relative_to(ROOT)}")
+    for image in directory.images:
+        if image.get("alt") != "":
+            errors.append(f"{relative}: app directory icons must use empty alt text beside visible names")
+        if (image.get("width"), image.get("height")) != ("44", "44"):
+            errors.append(f"{relative}: app directory icons must declare 44x44 dimensions")
+        if image.get("loading") != "lazy" or image.get("decoding") != "async":
+            errors.append(f"{relative}: app directory icons must use lazy loading and async decoding")
+
+    for name, description, url in expected_items:
+        matching_cards = [card for card in directory.cards if url in card["hrefs"]]
+        if len(matching_cards) != 1:
+            errors.append(f"{relative}: expected one static card linking to {url}")
+            continue
+        expected_icon = f"{icon_prefix}{APP_DIRECTORY_ICONS[url]}"
+        if matching_cards[0]["images"] != [expected_icon]:
+            errors.append(f"{relative}: app card for {url} is missing its official icon")
+        card_text = " ".join(matching_cards[0]["text"]).lower()
+        if name.lower() not in card_text:
+            errors.append(f"{relative}: app card for {url} is missing the product name {name}")
+        if description.lower() not in card_text:
+            errors.append(f"{relative}: app card for {url} is missing its localized description")
+
+
 def validate_page(path: Path, errors: list[str], *, localized: bool = True) -> None:
     raw_html = path.read_text(encoding="utf-8")
     parser = PageParser()
     parser.feed(raw_html)
     relative = path.relative_to(ROOT)
+    if relative.parts[0] == "en" and re.search(r"[\u3400-\u9fff]", raw_html):
+        errors.append(f"{relative}: English source HTML must not contain Chinese characters")
     if 'lang="' not in raw_html:
         errors.append(f"{relative}: missing html language attribute")
     if '<meta name="viewport"' not in raw_html:
@@ -213,6 +440,7 @@ def validate_page(path: Path, errors: list[str], *, localized: bool = True) -> N
     if len(parser.attributes.get("h1", [])) != 1:
         errors.append(f"{relative}: expected exactly one h1")
     validate_seo_and_images(path, parser, errors)
+    validate_app_directory(path, errors)
     for forbidden in FORBIDDEN_ALL_PAGE_PATTERNS:
         if forbidden.lower() in parser.content or forbidden.lower() in raw_html.lower():
             errors.append(f"{relative}: forbidden negative release status phrasing: {forbidden}")
@@ -246,18 +474,30 @@ def validate_crawl_files(errors: list[str]) -> None:
     else:
         try:
             tree = ET.parse(sitemap)
-            locs = [el.text.strip() for el in tree.getroot().iter() if el.tag.endswith("loc") and el.text]
+            url_entries = [element for element in tree.getroot() if element.tag.endswith("url")]
+            locs: list[str] = []
+            for entry in url_entries:
+                loc = next((el for el in entry if el.tag.endswith("loc")), None)
+                lastmod = next((el for el in entry if el.tag.endswith("lastmod")), None)
+                if loc is not None and loc.text:
+                    locs.append(loc.text.strip())
+                if lastmod is None or not lastmod.text:
+                    errors.append("sitemap.xml: each URL must have a lastmod date")
+                    continue
+                try:
+                    date.fromisoformat(lastmod.text.strip())
+                except ValueError:
+                    errors.append(f"sitemap.xml: invalid lastmod date {lastmod.text.strip()}")
+            if len(locs) != len(set(locs)):
+                errors.append("sitemap.xml: duplicate URLs found")
             if len(locs) < 11:
                 errors.append(f"sitemap.xml: expected at least 11 URLs, got {len(locs)}")
-            required_guides = {
-                f"{SITE_ORIGIN}/{locale}/{page.removesuffix('index.html')}"
-                if page == "guide/index.html"
-                else f"{SITE_ORIGIN}/{locale}/{page}"
-                for locale in LOCALES
-                for page in GUIDE_PAGES
-            }
-            for url in sorted(required_guides - set(locs)):
-                errors.append(f"sitemap.xml: missing guide URL {url}")
+            required_urls = {expected_canonical(Path("index.html"))}
+            for locale in LOCALES:
+                for page in PAGES + GUIDE_PAGES:
+                    required_urls.add(expected_canonical(Path(locale) / page))
+            for url in sorted(required_urls - set(locs)):
+                errors.append(f"sitemap.xml: missing URL {url}")
         except ET.ParseError as exc:
             errors.append(f"sitemap.xml: XML parse error: {exc}")
 
