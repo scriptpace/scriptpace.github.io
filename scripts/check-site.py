@@ -104,6 +104,22 @@ APP_DIRECTORY_ITEMS = {
         ),
     ),
 }
+APP_STORE_URL = "https://apps.apple.com/app/id6805241939"
+MAC_APP_STORE_URL = f"{APP_STORE_URL}?platform=mac"
+EXPECTED_PLAN_CTAS = {
+    "en/index.html": {
+        "Monthly Pro": (APP_STORE_URL, True),
+        "Annual Pro": (APP_STORE_URL, True),
+        "Annual Ultra": (MAC_APP_STORE_URL, False),
+        "Ultra Lifetime": (MAC_APP_STORE_URL, False),
+    },
+    "zh-hans/index.html": {
+        "月度 Pro": (APP_STORE_URL, True),
+        "年度 Pro": (APP_STORE_URL, True),
+        "年度 Ultra": (MAC_APP_STORE_URL, False),
+        "Ultra 永久买断": (MAC_APP_STORE_URL, False),
+    },
+}
 MARKETING_PAGES = {"index.html", "features.html"}
 FORBIDDEN_MARKETING_PATTERNS = (
     "自动改稿",
@@ -249,6 +265,55 @@ class AppDirectoryParser(html.parser.HTMLParser):
             self.heading.append(data)
         if self.current_card is not None:
             self.current_card["text"].append(data)
+
+
+class PlanCtaParser(html.parser.HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.plans_depth = 0
+        self.current_card: dict[str, object] | None = None
+        self.in_title = False
+        self.cards: list[dict[str, object]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        attr_map = {key.lower(): value or "" for key, value in attrs}
+        if tag == "section":
+            if self.plans_depth > 0:
+                self.plans_depth += 1
+            elif attr_map.get("id") == "plans":
+                self.plans_depth = 1
+        if self.plans_depth == 0:
+            return
+        if tag == "article" and "price-card" in attr_map.get("class", "").split():
+            self.current_card = {"title": [], "links": []}
+        if self.current_card is None:
+            return
+        if tag == "h4":
+            self.in_title = True
+        if tag == "a" and "price-card__btn" in attr_map.get("class", "").split():
+            links = self.current_card["links"]
+            assert isinstance(links, list)
+            links.append(
+                {
+                    "href": attr_map.get("href", ""),
+                    "has_app_store_attr": "data-app-store-link" in attr_map,
+                }
+            )
+
+    def handle_endtag(self, tag: str) -> None:
+        if tag == "h4" and self.in_title:
+            self.in_title = False
+        if tag == "article" and self.current_card is not None:
+            self.cards.append(self.current_card)
+            self.current_card = None
+        if tag == "section" and self.plans_depth > 0:
+            self.plans_depth -= 1
+
+    def handle_data(self, data: str) -> None:
+        if self.current_card is not None and self.in_title:
+            title_parts = self.current_card["title"]
+            assert isinstance(title_parts, list)
+            title_parts.append(data)
 
 
 def fail(message: str) -> None:
@@ -424,6 +489,36 @@ def validate_app_directory(path: Path, errors: list[str]) -> None:
             errors.append(f"{relative}: app card for {url} is missing its localized description")
 
 
+def validate_plan_ctas(path: Path, errors: list[str]) -> None:
+    relative = path.relative_to(ROOT).as_posix()
+    expected = EXPECTED_PLAN_CTAS.get(relative)
+    if expected is None:
+        return
+
+    plan_parser = PlanCtaParser()
+    plan_parser.feed(path.read_text(encoding="utf-8"))
+    found_titles: dict[str, list[dict[str, object]]] = {}
+    for card in plan_parser.cards:
+        title = "".join(card["title"]).strip()  # type: ignore[arg-type]
+        found_titles[title] = card["links"]  # type: ignore[assignment]
+
+    for plan_name, (expected_href, expected_attr) in expected.items():
+        links = found_titles.get(plan_name)
+        if not links or len(links) != 1:
+            errors.append(f"{relative}: expected exactly one CTA link for plan '{plan_name}'")
+            continue
+        link = links[0]
+        if link["href"] != expected_href:
+            errors.append(
+                f"{relative}: plan '{plan_name}' CTA expected href {expected_href}, got {link['href']}"
+            )
+        if link["has_app_store_attr"] is not expected_attr:
+            state = "present" if expected_attr else "absent"
+            errors.append(
+                f"{relative}: plan '{plan_name}' CTA expected data-app-store-link to be {state}"
+            )
+
+
 def validate_page(path: Path, errors: list[str], *, localized: bool = True) -> None:
     raw_html = path.read_text(encoding="utf-8")
     parser = PageParser()
@@ -441,6 +536,7 @@ def validate_page(path: Path, errors: list[str], *, localized: bool = True) -> N
         errors.append(f"{relative}: expected exactly one h1")
     validate_seo_and_images(path, parser, errors)
     validate_app_directory(path, errors)
+    validate_plan_ctas(path, errors)
     for forbidden in FORBIDDEN_ALL_PAGE_PATTERNS:
         if forbidden.lower() in parser.content or forbidden.lower() in raw_html.lower():
             errors.append(f"{relative}: forbidden negative release status phrasing: {forbidden}")
