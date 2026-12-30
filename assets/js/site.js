@@ -101,8 +101,10 @@
   function initAppStoreLinks() {
     var site = window.SCRIPTPACE_SITE || {};
     document.querySelectorAll("[data-app-store-link]").forEach(function (link) {
-      if (site.appStoreURL) {
-        link.setAttribute("href", site.appStoreURL);
+      var target = link.getAttribute("data-app-store-link");
+      var url = target === "mac" ? (site.macAppStoreURL || site.appStoreURL) : site.appStoreURL;
+      if (url) {
+        link.setAttribute("href", url);
       }
     });
   }
