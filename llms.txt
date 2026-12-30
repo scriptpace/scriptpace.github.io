@@ -7,7 +7,7 @@
 - Simplified Chinese Home (简体中文官网): https://scriptpace.github.io/zh-hans/
 - App Store: https://apps.apple.com/app/id6805241939
 - Developer / Publisher: HD Dev Team (https://hddevteam.github.io/)
-- Support Email: breet.jia@gmail.com
+- Support Email: ming2025tech@gmail.com
 - Minimum OS Requirements: macOS 26.0+, iOS 26.0+, watchOS 26.0+ (built-in screen, camera, and audio recording is available on Mac running macOS 26.0+ only)
 
 ## English Pages
