@@ -108,16 +108,16 @@ APP_STORE_URL = "https://apps.apple.com/app/id6805241939"
 MAC_APP_STORE_URL = f"{APP_STORE_URL}?platform=mac"
 EXPECTED_PLAN_CTAS = {
     "en/index.html": {
-        "Monthly Pro": (APP_STORE_URL, True),
-        "Annual Pro": (APP_STORE_URL, True),
-        "Annual Ultra": (MAC_APP_STORE_URL, False),
-        "Ultra Lifetime": (MAC_APP_STORE_URL, False),
+        "Monthly Pro": (APP_STORE_URL, ""),
+        "Annual Pro": (APP_STORE_URL, ""),
+        "Annual Ultra": (MAC_APP_STORE_URL, "mac"),
+        "Ultra Lifetime": (MAC_APP_STORE_URL, "mac"),
     },
     "zh-hans/index.html": {
-        "月度 Pro": (APP_STORE_URL, True),
-        "年度 Pro": (APP_STORE_URL, True),
-        "年度 Ultra": (MAC_APP_STORE_URL, False),
-        "Ultra 永久买断": (MAC_APP_STORE_URL, False),
+        "月度 Pro": (APP_STORE_URL, ""),
+        "年度 Pro": (APP_STORE_URL, ""),
+        "年度 Ultra": (MAC_APP_STORE_URL, "mac"),
+        "Ultra 永久买断": (MAC_APP_STORE_URL, "mac"),
     },
 }
 MARKETING_PAGES = {"index.html", "features.html"}
@@ -295,8 +295,8 @@ class PlanCtaParser(html.parser.HTMLParser):
             assert isinstance(links, list)
             links.append(
                 {
-                    "href": attr_map.get("href", ""),
-                    "has_app_store_attr": "data-app-store-link" in attr_map,
+                    "href": attr_map.get("href"),
+                    "app_store_link": attr_map.get("data-app-store-link"),
                 }
             )
 
@@ -497,25 +497,34 @@ def validate_plan_ctas(path: Path, errors: list[str]) -> None:
 
     plan_parser = PlanCtaParser()
     plan_parser.feed(path.read_text(encoding="utf-8"))
-    found_titles: dict[str, list[dict[str, object]]] = {}
+    found_cards: dict[str, list[list[dict[str, object]]]] = {}
     for card in plan_parser.cards:
         title = "".join(card["title"]).strip()  # type: ignore[arg-type]
-        found_titles[title] = card["links"]  # type: ignore[assignment]
+        found_cards.setdefault(title, []).append(card["links"])  # type: ignore[arg-type]
 
-    for plan_name, (expected_href, expected_attr) in expected.items():
-        links = found_titles.get(plan_name)
-        if not links or len(links) != 1:
-            errors.append(f"{relative}: expected exactly one CTA link for plan '{plan_name}'")
+    for plan_name, (expected_href, expected_marker) in expected.items():
+        matching_cards = found_cards.get(plan_name, [])
+        if len(matching_cards) != 1:
+            errors.append(
+                f"{relative}: expected exactly one card for plan '{plan_name}', got {len(matching_cards)}"
+            )
+            continue
+        links = matching_cards[0]
+        if len(links) != 1:
+            errors.append(
+                f"{relative}: expected exactly one CTA link for plan '{plan_name}', got {len(links)}"
+            )
             continue
         link = links[0]
         if link["href"] != expected_href:
             errors.append(
                 f"{relative}: plan '{plan_name}' CTA expected href {expected_href}, got {link['href']}"
             )
-        if link["has_app_store_attr"] is not expected_attr:
-            state = "present" if expected_attr else "absent"
+        actual_marker = link["app_store_link"]
+        if actual_marker != expected_marker:
+            actual_display = "absent" if actual_marker is None else repr(actual_marker)
             errors.append(
-                f"{relative}: plan '{plan_name}' CTA expected data-app-store-link to be {state}"
+                f"{relative}: plan '{plan_name}' CTA expected data-app-store-link={expected_marker!r}, got {actual_display}"
             )
 
 
